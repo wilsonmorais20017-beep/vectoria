@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VectorIA</title>
+<style>
+:root{--papel:#e6ecf1;--folha:#fff;--tinta:#14264a;--apoio:#50607f;--guia:#d6006f;--guia-escura:#a90058;--malha:#c9d5df}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--papel);color:var(--tinta);font:400 17px/1.45 Bahnschrift,"DIN Alternate","Segoe UI",sans-serif;display:grid;grid-template-rows:1fr auto;overflow:hidden}
+button,label.botao{font:inherit;cursor:pointer}
+:focus-visible,input:focus-visible+label{outline:3px solid var(--tinta);outline-offset:4px}
+.oculto{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+[hidden]{display:none!important}
+
+main{position:relative;min-height:0}
+#vazio{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;padding:4vh 7vw;gap:4vh}
+#vazio h1{font-size:clamp(2.4rem,6.4vw,6rem);line-height:.98;font-weight:600;font-stretch:78%;letter-spacing:-.02em;margin:0;max-width:13ch}
+#vazio p{margin:0;color:var(--apoio);max-width:46ch;font-size:1.1rem}
+#vazio svg{width:100%;height:auto;max-height:38vh;overflow:visible}
+body.arrastando #vazio svg .curva{stroke-width:7}
+body.arrastando{background:#d5e0e9}
+
+#palco{position:absolute;inset:0;overflow:hidden;touch-action:none;user-select:none;cursor:grab}
+#palco.andando{cursor:grabbing}
+#zoom{position:absolute;right:20px;bottom:18px;display:flex;background:var(--folha)}
+#zoom button{border:0;background:none;color:var(--tinta);min-width:46px;height:44px;padding:0 12px}
+#zoom button:hover{background:var(--malha)}
+#ajustar{min-width:76px!important;font-variant-numeric:tabular-nums}
+#quadro{position:absolute;transform-origin:0 0;background:repeating-conic-gradient(var(--malha) 0 25%,var(--folha) 0 50%) 0 0/20px 20px}
+#depois{object-fit:contain}
+#quadro img{position:absolute;inset:0;width:100%;height:100%;user-select:none;-webkit-user-drag:none}
+#divisa{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--guia);cursor:ew-resize;touch-action:none}
+#divisa::before{content:"";position:absolute;top:0;bottom:0;left:-18px;width:38px}
+#divisa::after{content:"";position:absolute;top:50%;left:50%;width:26px;height:26px;background:var(--folha);border:2px solid var(--guia);transform:translate(-50%,-50%)}
+.lado{position:absolute;top:16px;font-size:.95rem;color:var(--tinta);pointer-events:none;background:var(--papel);padding:2px 8px}
+#ladoA{right:calc(100% + 8px)}#ladoB{left:calc(100% + 8px)}
+#divisa .lado{white-space:nowrap}
+
+footer{display:flex;align-items:center;gap:28px;padding:18px 4vw;background:var(--folha);min-height:92px}
+#info{flex:1;min-width:0}
+#nome{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#estado{color:var(--apoio)}
+#estado.erro{color:var(--guia-escura)}
+#opcoes{display:flex;gap:28px;align-items:center}
+#opcoes label{display:flex;gap:9px;align-items:center;white-space:nowrap;cursor:pointer}
+#opcoes input{width:20px;height:20px;accent-color:var(--guia);margin:0}
+label.botao,.secundario{background:none;border:0;color:var(--tinta);text-decoration:underline;text-underline-offset:5px;padding:12px 4px;white-space:nowrap}
+.principal{background:var(--guia);color:#fff;border:0;border-radius:3px;font-weight:600;font-size:1.2rem;padding:15px 34px;white-space:nowrap;text-decoration:none}
+label.principal{background:var(--guia);color:#fff;text-decoration:none;padding:15px 34px}
+.principal:hover{background:var(--guia-escura)}
+button:disabled,#opcoes input:disabled+span{opacity:.55;cursor:default}
+.principal:disabled{opacity:1;background:var(--apoio);cursor:progress}
+@media(max-width:1000px){footer{flex-wrap:wrap;gap:8px 18px;padding:14px 20px}#info,#opcoes{flex-basis:100%}#acao,label.principal{flex:1;text-align:center}}
+</style>
+</head>
+<body>
+<main>
+  <section id="vazio">
+    <h1>Solte uma imagem aqui</h1>
+    <svg viewBox="0 0 1200 260" aria-hidden="true">
+      <g fill="#14264a" id="escada"></g>
+      <path class="curva" d="M600 130C720 -40 860 -10 900 130S1080 300 1200 130" fill="none" stroke="#14264a" stroke-width="5"/>
+      <g stroke="#d6006f" stroke-width="2" fill="#fff">
+        <path d="M852 -38L948 298"/><circle cx="852" cy="-38" r="6"/><circle cx="948" cy="298" r="6"/>
+        <path d="M592 122h16v16h-16zM892 122h16v16h-16zM1192 122h16v16h-16z"/>
+      </g>
+    </svg>
+    <p>Aceita PNG, JPG e WEBP. Você também pode colar com Ctrl+V. <span id="privado">A imagem não sai do seu computador.</span></p>
+  </section>
+  <section id="palco" hidden aria-label="Prévia da imagem">
+    <div id="quadro">
+      <img id="antes" alt="Imagem original" draggable="false"><img id="depois" alt="Imagem vetorizada" draggable="false" hidden>
+    </div>
+    <div id="divisa" hidden><span class="lado" id="ladoA">Original</span><span class="lado" id="ladoB">Vetor</span></div>
+    <div id="zoom"><button id="menos" aria-label="Afastar">−</button><button id="ajustar" title="Voltar a ver a imagem inteira">100%</button><button id="mais" aria-label="Aproximar">+</button></div>
+  </section>
+</main>
+<footer>
+  <div id="info" aria-live="polite"><div id="nome">VectorIA</div><div id="estado">Escolha uma imagem para começar</div></div>
+  <div id="opcoes" hidden>
+    <label><input type="checkbox" id="semFundo"><span>Remover fundo</span></label>
+    <button class="secundario" id="redesenhar">Redesenhar com IA</button>
+  </div>
+  <div><input class="oculto" type="file" id="arquivo" accept="image/*"><label for="arquivo" id="escolher" class="botao principal">Escolher imagem</label></div>
+  <button class="principal" id="acao" hidden>Vetorizar</button>
+</footer>
+<script>
+const $ = id => document.getElementById(id);
+const WASM = "%%WASM%%", TRABALHO = %%TRABALHO%%;
+const bytes = Uint8Array.from(atob(WASM), c => c.charCodeAt(0));
+let redesenho = null, confirmando = false;
+let operario, bitmap, nomeBase, svgURL, antesURL, vez = 0, corte = .5, vista = { z: 1, x: 0, y: 0 };
+
+if (window.ia) $("privado").textContent = "A imagem só sai do seu computador se você usar Redesenhar com IA.";
+// o degrau de pixels do desenho de abertura
+{ let s = ""; for (let i = 0; i < 24; i++) { const t = i / 23, y = Math.round((130 - Math.sin(t * Math.PI * 2) * 105) / 25) * 25; s += `<rect x="${i * 25}" y="${y - 12}" width="25" height="25"/>`; } $("escada").innerHTML = s; }
+
+function novoOperario() {
+  operario?.terminate();
+  const u = URL.createObjectURL(new Blob([TRABALHO], { type: "text/javascript" }));
+  operario = new Worker(u);
+  operario.postMessage({ wasm: bytes });
+}
+const estado = (t, erro) => { $("estado").textContent = t; $("estado").classList.toggle("erro", !!erro); };
+const tamanho = n => n < 1048576 ? Math.max(1, Math.round(n / 1024)) + " KB" : (n / 1048576).toFixed(1).replace(".", ",") + " MB";
+
+async function abrir(arq) {
+  if (!arq) return;
+  const minha = ++vez;
+  let b;
+  try { b = await createImageBitmap(arq); }
+  catch { return estado("Não consegui abrir esse arquivo. Use PNG, JPG ou WEBP.", true); }
+  if (minha !== vez) return;
+  bitmap = b;
+  nomeBase = (arq.name || "imagem").replace(/\.[^.]+$/, "");
+  if (antesURL) URL.revokeObjectURL(antesURL);
+  $("antes").src = antesURL = URL.createObjectURL(arq);
+  $("nome").textContent = arq.name || "Imagem colada";
+  estado(`${b.width} × ${b.height} pixels`);
+  $("vazio").hidden = true; $("palco").hidden = false;
+  $("depois").hidden = $("divisa").hidden = true; $("palco").classList.remove("comparar");
+  $("escolher").textContent = "Trocar imagem"; $("escolher").classList.remove("principal");
+  const a = $("acao"); a.hidden = false; a.disabled = false; a.textContent = "Vetorizar"; a.onclick = vetorizar;
+  window.ia?.cancelar(); redesenho = null; $("opcoes").hidden = !window.ia; livre(true); botaoRedesenhar();
+  vista = { z: 1, x: 0, y: 0 }; desenhar();
+}
+
+const livre = sim => { $("semFundo").disabled = $("redesenhar").disabled = !sim; };
+function botaoRedesenhar() {
+  confirmando = false;
+  $("redesenhar").textContent = redesenho ? "Desfazer redesenho" : "Redesenhar com IA";
+}
+async function paraPNG(b) {
+  const c = new OffscreenCanvas(b.width, b.height); c.getContext("2d").drawImage(b, 0, 0);
+  return new Uint8Array(await (await c.convertToBlob({ type: "image/png" })).arrayBuffer());
+}
+async function pedirIA(modo, b) {
+  const r = await window.ia[modo](await paraPNG(b));
+  if (r.erro) throw new Error(r.erro);
+  return createImageBitmap(new Blob([r.png], { type: "image/png" }));
+}
+const pedir = msg => new Promise(ok => {
+  operario.onmessage = e => ok(e.data);
+  operario.onerror = e => ok({ erro: e.message });
+  operario.postMessage(msg);
+});
+
+async function vetorizar() {
+  const minha = vez, a = $("acao"), semFundo = !!window.ia && $("semFundo").checked;
+  a.disabled = true; a.textContent = "Vetorizando…"; livre(false); estado("Isso leva alguns segundos");
+  novoOperario();
+  let aviso = "", fonte = redesenho || bitmap, original = null, forcar = !!redesenho;
+  if (window.ia && !redesenho) {
+    const { chapada } = await pedir({ so: "analisar", bitmap });
+    if (minha !== vez) return;
+    try {
+      if (Math.max(bitmap.width, bitmap.height) <= 1000 && bitmap.width * bitmap.height <= 5e5 && Math.min(bitmap.width, bitmap.height) >= 16) {
+        estado("A IA está limpando e ampliando a imagem");
+        fonte = await pedirIA("ampliar", bitmap); original = bitmap;
+      }
+    } catch (e) { aviso = " Feito sem a limpeza por IA: " + e.message + "."; }
+    if (minha !== vez) return;
+    if (semFundo && !chapada) {
+      estado("A IA está recortando o fundo, leva uns 30 segundos");
+      try { fonte = await pedirIA("fundo", fonte); } catch (e) { aviso += " O fundo não foi removido: " + e.message + "."; }
+      if (minha !== vez) return;
+      original = null;
+    } else if (!chapada) original = null;
+    forcar = chapada;
+  }
+  estado("Desenhando as curvas");
+  const r = await pedir({ bitmap: fonte, original, forcarChapada: forcar, semFundo, largura: (redesenho || bitmap).width, altura: (redesenho || bitmap).height });
+  if (minha !== vez) return;
+  livre(true);
+  if (r.erro) { a.disabled = false; a.textContent = "Tentar de novo"; return estado("Não deu para vetorizar: " + r.erro, true); }
+  const blob = new Blob([r.svg], { type: "image/svg+xml" });
+  if (svgURL) URL.revokeObjectURL(svgURL);
+  svgURL = URL.createObjectURL(blob);
+  $("depois").src = svgURL;
+  await $("depois").decode().catch(() => {});
+  if (minha !== vez) return;
+  window.ultimo = r;
+  const n = (q, um, varios) => `${q.toLocaleString("pt-BR")} ${q === 1 ? um : varios}`;
+  estado(`SVG pronto: ${n(r.formas, "forma", "formas")}, ${n(r.cores, "cor", "cores")}, ${tamanho(blob.size)}.${aviso}`);
+  $("depois").hidden = $("divisa").hidden = false; $("palco").classList.add("comparar");
+  a.disabled = false; a.textContent = "Baixar SVG"; a.onclick = baixar;
+  revelar();
+}
+async function redesenhar() {
+  if (redesenho) { redesenho = null; botaoRedesenhar(); return vetorizar(); }
+  if (!confirmando) {
+    confirmando = true; $("redesenhar").textContent = "Enviar e redesenhar";
+    return estado("A imagem será enviada ao ChatGPT pelo Codex. Confira o resultado: detalhes podem mudar.");
+  }
+  const minha = vez, a = $("acao"), antes = [a.textContent, a.onclick];
+  a.disabled = true; livre(false); estado("O Codex está redesenhando, leva cerca de 1 minuto");
+  try {
+    const b = await pedirIA("redesenhar", bitmap);
+    if (minha !== vez) return;
+    redesenho = b; botaoRedesenhar(); await vetorizar();
+  } catch (e) {
+    if (minha !== vez) return;
+    a.disabled = false; livre(true); botaoRedesenhar(); [a.textContent, a.onclick] = antes;
+    estado("Não deu para redesenhar: " + e.message + ".", true);
+  }
+}
+function baixar() {
+  const l = document.createElement("a"); l.href = svgURL; l.download = nomeBase + ".svg"; l.click();
+}
+function revelar() {
+  if (matchMedia("(prefers-reduced-motion:reduce)").matches) { corte = .5; return desenhar(); }
+  const t0 = performance.now(), minha = vez;
+  requestAnimationFrame(function passo(t) {
+    if (minha !== vez) return;
+    const k = Math.min(1, Math.max(0, (t - t0) / 900)); corte = 1 - .5 * (1 - (1 - k) ** 3); desenhar();
+    if (k < 1) requestAnimationFrame(passo);
+  });
+}
+
+function base() {
+  const p = $("palco"), m = 28, e = Math.min((p.clientWidth - 2 * m) / bitmap.width, (p.clientHeight - 2 * m) / bitmap.height);
+  const w = bitmap.width * e, h = bitmap.height * e;
+  return { w, h, x: (p.clientWidth - w) / 2, y: (p.clientHeight - h) / 2 };
+}
+function desenhar() {
+  if (!bitmap) return;
+  const b = base(), p = $("palco"), folga = 80;
+  // a imagem pode andar, mas nunca some da tela
+  const prender = (v, b0, tam, tela) => Math.min(tela - folga - b0 * vista.z, Math.max(folga - tam * vista.z - b0 * vista.z, v));
+  vista.x = prender(vista.x, b.x, b.w, p.clientWidth); vista.y = prender(vista.y, b.y, b.h, p.clientHeight);
+  $("ajustar").textContent = Math.round(vista.z * 100) + "%";
+  const q = $("quadro").style, w = b.w * vista.z, h = b.h * vista.z, x = b.x * vista.z + vista.x, y = b.y * vista.z + vista.y;
+  q.left = x + "px"; q.top = y + "px"; q.width = w + "px"; q.height = h + "px";
+  if ($("divisa").hidden) { $("antes").style.clipPath = ""; return; }
+  // a linha fica parada na tela enquanto a imagem anda por baixo
+  const pw = $("palco").clientWidth, px = Math.min(Math.max(pw * corte, x, 0), x + w, pw), f = Math.min(100, Math.max(0, (px - x) / w * 100));
+  $("divisa").style.left = px + "px";
+  $("antes").style.clipPath = `inset(0 ${100 - f}% 0 0)`; $("depois").style.clipPath = `inset(0 0 0 ${f}%)`;
+}
+const palco = $("palco");
+function aproximar(fator, mx = palco.clientWidth / 2, my = palco.clientHeight / 2) {
+  const z = Math.min(24, Math.max(1, vista.z * fator)), k = z / vista.z;
+  vista = z === 1 ? { z: 1, x: 0, y: 0 } : { z, x: mx - (mx - vista.x) * k, y: my - (my - vista.y) * k };
+  desenhar();
+}
+const inteira = () => { vista = { z: 1, x: 0, y: 0 }; desenhar(); };
+palco.addEventListener("wheel", e => {
+  e.preventDefault();
+  const r = palco.getBoundingClientRect();
+  aproximar(Math.exp(-e.deltaY * .0015), e.clientX - r.left, e.clientY - r.top);
+}, { passive: false });
+
+// Puxar a linha move a comparação; puxar a imagem anda por ela.
+let puxando = null;
+palco.addEventListener("pointerdown", e => {
+  if (e.button > 1 || e.target.closest("#zoom")) return;
+  e.preventDefault(); // sem isto o navegador seleciona e carrega a imagem
+  getSelection().removeAllRanges(); document.activeElement?.blur();
+  const linha = e.target.closest("#divisa");
+  puxando = { linha, x: e.clientX, y: e.clientY, vx: vista.x, vy: vista.y, sobra: linha ? e.clientX - linha.getBoundingClientRect().left - 1 : 0 };
+  palco.setPointerCapture(e.pointerId);
+  if (!linha) palco.classList.add("andando");
+});
+palco.addEventListener("pointermove", e => {
+  if (!puxando) return;
+  if (puxando.linha) corte = Math.min(1, Math.max(0, (e.clientX - puxando.sobra - palco.getBoundingClientRect().left) / palco.clientWidth));
+  else { vista.x = puxando.vx + e.clientX - puxando.x; vista.y = puxando.vy + e.clientY - puxando.y; }
+  desenhar();
+});
+for (const t of ["pointerup", "pointercancel", "lostpointercapture"]) palco.addEventListener(t, () => { puxando = null; palco.classList.remove("andando"); });
+palco.addEventListener("dragstart", e => e.preventDefault());
+palco.addEventListener("dblclick", e => { if (!e.target.closest("#zoom,#divisa")) inteira(); });
+$("mais").onclick = () => aproximar(1.5); $("menos").onclick = () => aproximar(1 / 1.5); $("ajustar").onclick = inteira;
+addEventListener("keydown", e => {
+  if ($("palco").hidden || e.ctrlKey || e.altKey || e.metaKey) return;
+  const passo = { ArrowLeft: [80, 0], ArrowRight: [-80, 0], ArrowUp: [0, 80], ArrowDown: [0, -80] }[e.key];
+  if (passo) { vista.x += passo[0]; vista.y += passo[1]; desenhar(); e.preventDefault(); }
+  else if (e.key === "+" || e.key === "=") aproximar(1.5);
+  else if (e.key === "-") aproximar(1 / 1.5);
+  else if (e.key === "0") inteira();
+});
+addEventListener("resize", desenhar);
+$("redesenhar").onclick = redesenhar;
+$("semFundo").onchange = () => { const a = $("acao"); a.textContent = "Vetorizar"; a.onclick = vetorizar; };
+
+$("arquivo").onchange = e => { abrir(e.target.files[0]); e.target.value = ""; };
+addEventListener("dragover", e => { e.preventDefault(); document.body.classList.add("arrastando"); });
+addEventListener("dragleave", e => { if (!e.relatedTarget) document.body.classList.remove("arrastando"); });
+addEventListener("drop", e => { e.preventDefault(); document.body.classList.remove("arrastando"); abrir(e.dataTransfer.files[0]); });
+addEventListener("paste", e => abrir([...e.clipboardData.files][0]));
+</script>
+</body>
+</html>

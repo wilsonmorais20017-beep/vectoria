@@ -1,0 +1,7 @@
+node_modules/
+dist/
+ia-python/
+__pycache__/
+# gerados por fonte/montar.py
+/VectorIA.html
+/app/pagina.html

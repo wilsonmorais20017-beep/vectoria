@@ -1,0 +1,5 @@
+numpy==2.4.6
+onnxruntime==1.28.0
+pillow==12.3.0
+realesrgan-ncnn-py==2.0.0
+rembg==2.0.78
